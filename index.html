@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<title>GridWatch: Electricity Theft Risk Detection</title>
+<meta name="description" content="Machine learning project that ranks electricity consumers by theft risk from daily smart meter readings. Live demo, results and method.">
+<style>
+:root{
+  --bg:#0c0c0a; --ink:#f4f1e8; --mute:#a39f8f; --line:rgba(255,240,200,.13);
+  --glass:rgba(34,32,24,.55); --glass2:rgba(255,250,230,.06);
+  --cyan:#d7ff3a; --blue:#d7ff3a; --violet:#ffb020; --pink:#ff5a4d; --lime:#d7ff3a; --amber:#ffb020; --red:#ff5a4d; --mint:#3ee0a0; --white:#f4f1e8; --grey:#b9b5a6;
+  --r:22px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+h1,h2,.stat b,.kpi b,.ring .num b{font-family:'Space Grotesk',ui-sans-serif,system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+a{color:inherit}
+.blobs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.blobs i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.38}
+.blobs i:nth-child(1){width:46vw;height:46vw;left:-12vw;top:30vh;background:#4a5a00}
+.blobs i:nth-child(2){width:38vw;height:38vw;right:-10vw;top:90vh;background:#5c3a00}
+.blobs i:nth-child(4){width:30vw;height:30vw;left:58vw;top:130vh;background:#d9d6cc;opacity:.14}
+.blobs i:nth-child(5){width:26vw;height:26vw;left:4vw;top:260vh;background:#a8a59a;opacity:.16}
+.blobs i:nth-child(3){width:34vw;height:34vw;left:30vw;top:200vh;background:#003f33}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(26,25,18,.6);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.4)}
+nav a{padding:8px 16px;border-radius:999px;text-decoration:none;font-size:14px;color:var(--mute);transition:.2s}
+nav a:hover{color:#fff;background:var(--glass2)}
+nav a.active{background:var(--white);color:#14140a;font-weight:600}
+/* hero */
+.hero{position:relative;min-height:100vh;display:grid;place-items:center;text-align:center;overflow:hidden}
+#fibers{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22vh;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.hero-inner{position:relative;z-index:2;padding:110px 22px 80px;max-width:900px;pointer-events:none}
+.hero-inner a,.hero-inner button{pointer-events:auto}
+.hero-inner::before{content:"";position:absolute;inset:-40px -80px;z-index:-1;background:radial-gradient(ellipse at center,rgba(12,12,10,.74) 0%,rgba(12,12,10,.42) 55%,transparent 75%);pointer-events:none}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;padding:7px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:13px;color:var(--mute);letter-spacing:.04em}
+.eyebrow b{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime)}
+h1{font-size:clamp(38px,6.2vw,76px);line-height:1.02;letter-spacing:-.035em;margin:22px 0 18px;font-weight:700}
+h1 span{background:linear-gradient(100deg,#d7ff3a,#ffd23f 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(16px,2vw,20px);color:#cfcab8;max-width:680px;margin:0 auto 30px}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;cursor:pointer;transition:.2s;font-family:inherit}
+.btn:hover{transform:translateY(-2px);border-color:rgba(215,255,58,.45)}
+.btn.primary{background:var(--cyan);color:#14140a;border-color:transparent;box-shadow:0 10px 36px rgba(215,255,58,.25)}
+.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px}
+.stat{padding:14px 22px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);min-width:140px}
+.stat b{display:block;font-size:26px;letter-spacing:-.02em}
+.stat small{color:var(--mute);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+/* sections */
+section{padding:90px 0}
+.kicker{color:var(--grey);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;line-height:1.1;margin:10px 0 14px}
+.sub{color:var(--mute);max-width:720px;margin-bottom:34px}
+.glass{background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 45%,rgba(34,32,24,.5));border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);box-shadow:0 20px 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.04)}
+.pad{padding:26px}
+/* demo */
+.demo{display:grid;grid-template-columns:330px 1fr;gap:20px}
+@media(max-width:900px){.demo{grid-template-columns:1fr}}
+.side{align-self:start}
+.side h3,.panel h3{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;margin-bottom:12px}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:20px}
+.chip{padding:11px 10px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:var(--ink);cursor:pointer;font:inherit;font-size:14px;text-align:left;transition:.15s}
+.chip:hover{border-color:rgba(215,255,58,.4)}
+.chip.on{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.55)}
+.chip small{display:block;color:var(--mute);font-size:11px}
+.chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.upl{border-top:1px solid var(--line);padding-top:18px}
+.upl p{font-size:13px;color:var(--mute);margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.btn.s{padding:9px 16px;font-size:13px}
+input[type=date]{background:var(--glass2);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:12px;font:inherit;font-size:13px;color-scheme:dark}
+.res-head{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1.1}
+.ring .num b{font-size:34px;letter-spacing:-.03em}
+.ring .num small{font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.badge{display:inline-block;padding:5px 14px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.badge.High{background:rgba(255,90,77,.18);color:#ff8a7e;border:1px solid rgba(255,90,77,.55)}
+.badge.Medium{background:rgba(255,176,32,.14);color:var(--amber);border:1px solid rgba(255,176,32,.5)}
+.badge.Low{background:rgba(62,224,160,.12);color:var(--mint);border:1px solid rgba(62,224,160,.4)}
+.meta-line{color:var(--mute);font-size:14px;margin-top:8px}
+.meta-line b{color:var(--ink)}
+canvas#chart{width:100%;height:230px;display:block;border-radius:16px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--mute);margin:10px 2px 18px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.reasons{display:grid;gap:10px}
+.reason{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line)}
+.reason .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--white);color:#14140a;font-size:13px;font-weight:700;flex:none}
+.reason .t{flex:1}
+.reason .t small{display:block;color:var(--mute);font-size:12px}
+.bar{width:90px;height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;flex:none}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#d7ff3a,#ff8a3d)}
+.note{margin-top:18px;padding:14px 16px;border-radius:14px;font-size:13px;color:#d6d1c0;background:rgba(215,255,58,.07);border:1px solid rgba(215,255,58,.3)}
+.tbl-wrap{overflow-x:auto;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+td.best{color:var(--lime);font-weight:700}
+tr.sel td{background:rgba(215,255,58,.08)}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:var(--glass2)}
+.err{color:#ff8497;font-size:14px;margin-top:8px}
+.loading{opacity:.5;pointer-events:none}
+/* results */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.paper{background:#fff;border-radius:16px;padding:8px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.paper img{width:100%;display:block;border-radius:10px}
+.cap{font-size:13px;color:var(--mute);margin:12px 4px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:20px}
+.kpi b{display:block;font-size:34px;letter-spacing:-.03em;background:linear-gradient(100deg,#ffffff,#b9b5a6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi span{color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.tab{padding:9px 18px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--mute);cursor:pointer;font:inherit;font-size:14px}
+.tab.on{color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.55)}
+.pane{display:none}.pane.on{display:block}
+/* method */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.step{position:relative}
+.step .no{font-size:13px;color:var(--cyan);font-weight:700;letter-spacing:.1em}
+.step h4{font-size:18px;margin:6px 0 8px;letter-spacing:-.01em}
+.step p{color:var(--mute);font-size:14px}
+.cta-box{text-align:center;padding:50px 26px}
+footer{padding:40px 0 60px;color:var(--mute);font-size:13px;text-align:center}
+.fallback-note{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="blobs"><i></i><i></i><i></i><i></i><i></i></div>
+
+<nav>
+  <a href="#top" class="active">Home</a><a href="#demo">Live demo</a><a href="#results">Results</a><a href="#method">Method</a><a href="#notebook">Notebook</a>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="fibers" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <span class="eyebrow"><b></b> Machine Learning Essentials semester project</span>
+    <h1>Spot electricity theft<br>before it <span>costs the grid</span></h1>
+    <p class="lead">A model reads three years of daily smart meter readings and ranks every customer by theft risk. Try it on real customers below, or upload your own readings.</p>
+    <div class="btns">
+      <a class="btn primary" href="#demo">Try the live demo</a>
+      <a class="btn" href="#results">See the results</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-cons">40,256</b><small>Consumers</small></div>
+      <div class="stat"><b id="s-days">1,035</b><small>Days of readings</small></div>
+      <div class="stat"><b id="s-roc">0.79</b><small>XGBoost ROC AUC</small></div>
+      <div class="stat"><b id="s-top">41%</b><small>Thieves in top 10%</small></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="demo">
+  <div class="wrap">
+    <div class="kicker">Live demo</div>
+    <h2>Score a customer in one click</h2>
+    <p class="sub">Pick one of eight real customers that the model never saw during training, or upload a CSV with daily readings. The page sends the data to the trained XGBoost model and shows the risk score, the tier and the main reasons.</p>
+
+    <div class="demo">
+      <aside class="glass pad side">
+        <h3>Sample customers</h3>
+        <div class="chips" id="chips"></div>
+        <div class="upl">
+          <h3>Your own data</h3>
+          <p>CSV with one customer per row: first column is an ID, then one number per day (empty cell = missing reading). Between 120 and 1,100 days, up to 300 customers.</p>
+          <div class="row">
+            <button class="btn s" id="pick">Upload CSV</button>
+            <button class="btn s" id="tpl">Download template</button>
+          </div>
+          <div class="row"><label style="font-size:13px;color:var(--mute)">First day&nbsp;<input type="date" id="start" value="2014-01-01"></label></div>
+          <input type="file" id="file" accept=".csv,text/csv" hidden>
+          <div class="err" id="err"></div>
+        </div>
+      </aside>
+
+      <div class="glass pad panel" id="panel">
+        <div id="empty" style="color:var(--mute)">Loading demo data...</div>
+        <div id="out" hidden>
+          <div class="res-head">
+            <div class="ring"><svg viewBox="0 0 132 132" width="132" height="132"><circle cx="66" cy="66" r="56" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="12"/><circle id="arc" cx="66" cy="66" r="56" fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="352"/><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7ff3a"/><stop offset="1" stop-color="#ff5a4d"/></linearGradient></defs></svg>
+              <div class="num"><div><b id="pct">0</b><br><small>percentile</small></div></div></div>
+            <div>
+              <span class="badge" id="tier">Low</span>
+              <div class="meta-line">Model score <b id="score">0</b> (alert threshold <b id="thr">0</b>)</div>
+              <div class="meta-line" id="who"></div>
+              <div class="meta-line" id="truth"></div>
+            </div>
+          </div>
+          <h3>Daily consumption (kWh)</h3>
+          <canvas id="chart"></canvas>
+          <div class="legend"><span><i style="background:#d7ff3a"></i>Reported readings</span><span><i style="background:#ff5a4d;opacity:.85"></i>Filled gaps (interpolated)</span><span><i style="background:rgba(255,176,32,.8)"></i>Zero reading</span></div>
+          <h3>Why this score</h3>
+          <div class="reasons" id="reasons"></div>
+          <div class="note"><b>Risk score, not proof of theft.</b> The score ranks customers so inspectors can check the riskiest first. Real inspections are still needed. On the test set the model finds about 4 in 10 thieves, so it also misses some and flags some honest customers.</div>
+          <div class="tbl-wrap" id="batch" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <div class="kicker">Results</div>
+    <h2>How well does it work?</h2>
+    <p class="sub">All numbers below are measured on a test set of 8,052 consumers that was never used for training or tuning. Only 8.9% of customers are thieves, so accuracy alone is misleading and a model that says "honest" for everybody already scores 91%.</p>
+
+    <div class="cards">
+      <div class="glass pad kpi"><b id="k-roc">0.79</b><span>ROC AUC of XGBoost (0.50 is random guessing)</span></div>
+      <div class="glass pad kpi"><b id="k-pr">0.37</b><span>PR AUC vs 0.09 for random guessing</span></div>
+      <div class="glass pad kpi"><b id="k-top">41%</b><span>of all thieves are inside the 10% riskiest customers</span></div>
+      <div class="glass pad kpi"><b id="k-high">48%</b><span>of customers in the High tier really are thieves (5x the base rate)</span></div>
+    </div>
+
+    <div class="glass pad">
+      <h3 style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:6px">Model comparison on the test set</h3>
+      <div class="tbl-wrap"><table id="cmp"></table></div>
+      <p class="cap">Thresholds were chosen on cross validation predictions of the training data, never on the test set. XGBoost is better on every threshold free metric (ROC AUC and PR AUC).</p>
+    </div>
+
+    <div style="height:22px"></div>
+    <div class="grid2">
+      <div class="glass pad"><div class="paper"><img src="assets/roc_pr.png" alt="ROC and precision recall curves" loading="lazy"></div><p class="cap">ROC and precision recall curves. The green XGBoost line stays above Logistic Regression everywhere.</p></div>
+      <div class="glass pad"><div class="paper"><img src="assets/gain_chart.png" alt="Cumulative gain chart" loading="lazy"></div><p class="cap">Gain chart: how many thieves an inspector finds when checking customers from the riskiest downwards.</p></div>
+      <div class="glass pad"><div class="paper"><img src="assets/confusion.png" alt="Confusion matrices" loading="lazy"></div><p class="cap">Confusion matrices at the chosen thresholds.</p></div>
+      <div class="glass pad"><div class="paper"><img src="assets/feature_importance.png" alt="Feature importance" loading="lazy"></div><p class="cap">Which behaviour features the XGBoost model relies on most.</p></div>
+    </div>
+
+    <div style="height:22px"></div>
+    <div class="glass pad">
+      <h3 style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:6px">Risk tiers on the test set</h3>
+      <div class="tbl-wrap"><table id="tiers"></table></div>
+      <p class="cap">High means the riskiest 5%, Medium the next 15%, Low the rest. Inspecting only the High tier already hits thieves about 5 times more often than checking at random.</p>
+    </div>
+
+    <div style="height:22px"></div>
+    <div class="glass pad">
+      <h3 style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:14px">Data exploration</h3>
+      <div class="tabs" id="eda-tabs"></div>
+      <div id="eda-panes"></div>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <div class="kicker">Method</div>
+    <h2>From raw meter readings to a risk score</h2>
+    <p class="sub">The work follows the ten points of the course guideline. The full code with every output is in the notebook.</p>
+    <div class="steps">
+      <div class="glass pad step"><div class="no">01 / 02</div><h4>Problem and data</h4><p>Electricity theft is a large loss for utilities. We predict whether a customer is a thief (FLAG = 1) from daily consumption. Data: the public SGCC dataset from State Grid Corporation of China, 42,372 customers over 1,035 days.</p></div>
+      <div class="glass pad step"><div class="no">03 / 04</div><h4>Understanding and cleaning</h4><p>Removed 873 duplicate rows, rebuilt a continuous calendar, dropped consumers with no positive reading, filled gaps with per customer linear interpolation and capped extreme spikes at mean plus 3 standard deviations. No text columns, so no encoding.</p></div>
+      <div class="glass pad step"><div class="no">05</div><h4>EDA</h4><p>Class balance, monthly patterns of thieves against honest customers, example series, feature distributions with Mann-Whitney tests and a correlation map.</p></div>
+      <div class="glass pad step"><div class="no">06</div><h4>Features and selection</h4><p>18 behaviour features per customer (level, variability, zero days, trend, weekly rhythm). Highly correlated features were dropped and the top 12 by mutual information kept, using the training data only.</p></div>
+      <div class="glass pad step"><div class="no">07 / 08</div><h4>Two models</h4><p>Logistic Regression as a simple, explainable baseline and XGBoost as a stronger tree model. Both are tuned with cross validation and compared with ROC AUC, PR AUC, precision, recall and F1.</p></div>
+      <div class="glass pad step"><div class="no">09 / 10</div><h4>Comparison and conclusion</h4><p>XGBoost wins. The score is turned into a percentile and three tiers. Limits: about 40% recall, only daily consumption features, one country. Future work: more data sources and time based validation.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="notebook">
+  <div class="wrap">
+    <div class="glass cta-box">
+      <div class="kicker">Behind the scenes</div>
+      <h2>Open the notebook</h2>
+      <p class="sub" style="margin:0 auto 26px">Preprocessing, EDA, feature selection, tuning and every score are in the Google Colab notebook. The full source of this website is on GitHub.</p>
+      <div class="btns">
+        <a class="btn primary" id="lnk-colab" href="#" target="_blank" rel="noopener">Open in Google Colab</a>
+        <a class="btn" id="lnk-gh" href="#" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Semester project, Machine Learning Essentials. Data: SGCC electricity theft dataset. The score is a ranking aid and not proof of theft.</footer>
+
+<script>
+/* ---------- config ---------- */
+const CONFIG = {
+  colab: "https://colab.research.google.com/github/ahsanKhan-7/electricity-theft-detection/blob/main/notebook/Electricity_Theft_Detection.ipynb",
+  github: "https://github.com/ahsanKhan-7/electricity-theft-detection",
+  api: "/api/predict"
+};
+document.getElementById('lnk-colab').href = CONFIG.colab;
+document.getElementById('lnk-gh').href = CONFIG.github;
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const fmt = (v, d=2) => Number(v).toFixed(d);
+let META = null, SAMPLES = null, RESULTS = [], NAMES = [], START = "2014-01-01", SEL = 0, TRUTH = [];
+
+/* ---------- results section ---------- */
+function buildResults(){
+  const t = META.test, x = t.find(r => r.Model === 'XGBoost');
+  $('k-roc').textContent = fmt(x['ROC AUC']); $('k-pr').textContent = fmt(x['PR AUC']);
+  $('k-top').textContent = Math.round(META.top10_found_pct) + '%';
+  $('k-high').textContent = Math.round(META.tiers[0]['Theft rate %']) + '%';
+  $('s-roc').textContent = fmt(x['ROC AUC']); $('s-top').textContent = Math.round(META.top10_found_pct) + '%';
+  $('s-cons').textContent = META.n_consumers.toLocaleString('en-US'); $('s-days').textContent = META.n_days.toLocaleString('en-US');
+  const cols = ['Model','Accuracy','Precision','Recall','F1','ROC AUC','PR AUC'];
+  let h = '<tr>' + cols.map(c => '<th>'+c+'</th>').join('') + '</tr>';
+  const best = {}; cols.slice(1).forEach(c => best[c] = Math.max(...t.filter(r => !r.Model.startsWith('Dummy')).map(r => r[c])));
+  t.forEach(r => { h += '<tr>' + cols.map((c,i) => i===0 ? '<td>'+r[c]+'</td>' : '<td class="'+((!r.Model.startsWith('Dummy') && r[c]===best[c])?'best':'')+'">'+fmt(r[c],3)+'</td>').join('') + '</tr>'; });
+  $('cmp').innerHTML = h;
+  const tc = ['Tier','Consumers','Thieves','Theft rate %','Share of all thieves found %'];
+  let g = '<tr>' + tc.map(c => '<th>'+c+'</th>').join('') + '</tr>';
+  META.tiers.forEach(r => { g += '<tr>' + tc.map((c,i) => i===0 ? '<td><span class="badge '+r[c]+'">'+r[c]+'</span></td>' : '<td>'+r[c]+'</td>').join('') + '</tr>'; });
+  $('tiers').innerHTML = g;
+  const eda = [['Class balance','eda_class_balance.png','Only about 9 in 100 customers are thieves.'],
+    ['Monthly pattern','eda_monthly.png','Average consumption per month for thieves and honest customers.'],
+    ['Example series','eda_examples.png','Daily readings of typical honest customers and thieves.'],
+    ['Feature distributions','eda_feature_dists.png','Distribution of selected features by class.'],
+    ['Correlation','eda_correlation.png','Correlation between the engineered features.'],
+    ['Feature selection','feature_selection.png','Mutual information ranking used to keep 12 features.']];
+  $('eda-tabs').innerHTML = eda.map((e,i) => '<button class="tab'+(i?'':' on')+'" data-i="'+i+'">'+e[0]+'</button>').join('');
+  $('eda-panes').innerHTML = eda.map((e,i) => '<div class="pane'+(i?'':' on')+'"><div class="paper"><img loading="lazy" src="assets/'+e[1]+'" alt="'+e[0]+'"></div><p class="cap">'+e[2]+'</p></div>').join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x===b));
+    document.querySelectorAll('.pane').forEach((p,i) => p.classList.toggle('on', i===+b.dataset.i));
+  });
+}
+
+/* ---------- demo ---------- */
+function drawChart(series, cleaned){
+  const c = $('chart'), dpr = Math.min(devicePixelRatio||1, 2);
+  const W = c.clientWidth, H = c.clientHeight; c.width = W*dpr; c.height = H*dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0,0,W,H);
+  const n = series.length, pad = {l:44,r:12,t:14,b:24};
+  const vals = cleaned.slice().sort((a,b)=>a-b);
+  const top = Math.max(vals[Math.floor(vals.length*.995)] * 1.1, 1);
+  const X = i => pad.l + (W-pad.l-pad.r) * i/(n-1), Y = v => pad.t + (H-pad.t-pad.b) * (1 - Math.min(v,top)/top);
+  g.strokeStyle = 'rgba(255,240,200,.1)'; g.fillStyle = '#a39f8f'; g.font = '11px system-ui'; g.lineWidth = 1;
+  for(let k=0;k<=4;k++){ const v = top*k/4, y = Y(v); g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke(); g.fillText(v>=100?Math.round(v):v.toFixed(1), 6, y+4); }
+  const d0 = new Date(START+'T00:00:00Z');
+  for(let k=0;k<=4;k++){ const i = Math.round((n-1)*k/4), d = new Date(d0.getTime()+i*864e5); g.fillText(d.toISOString().slice(0,7), Math.min(X(i)-18, W-52), H-6); }
+  // gaps
+  g.strokeStyle = '#ff5a4d'; g.globalAlpha = .75; g.lineWidth = 1.4; g.beginPath(); let open=false;
+  for(let i=0;i<n;i++){ if(series[i]===null){ if(!open){g.moveTo(X(Math.max(i-1,0)),Y(cleaned[Math.max(i-1,0)])); open=true;} g.lineTo(X(i),Y(cleaned[i])); } else if(open){ g.lineTo(X(i),Y(cleaned[i])); open=false; } }
+  g.stroke(); g.globalAlpha = 1;
+  // readings
+  const grad = g.createLinearGradient(0,0,W,0); grad.addColorStop(0,'#d7ff3a'); grad.addColorStop(1,'#fff08a');
+  g.strokeStyle = grad; g.lineWidth = 1.3; g.beginPath(); let pen=false;
+  for(let i=0;i<n;i++){ if(series[i]===null){pen=false;continue;} const x=X(i), y=Y(series[i]); if(!pen){g.moveTo(x,y);pen=true;} else g.lineTo(x,y); }
+  g.stroke();
+  // zeros
+  g.fillStyle = 'rgba(255,176,32,.85)';
+  for(let i=0;i<n;i+=1){ if(series[i]===0){ g.fillRect(X(i)-.7, H-pad.b-3, 1.4, 3); } }
+}
+
+function show(i){
+  SEL = i; const r = RESULTS[i]; if(!r) return;
+  $('empty').hidden = true; $('out').hidden = false;
+  document.querySelectorAll('.chip').forEach((c,k) => c.classList.toggle('on', k===i && c.dataset.sample==='1'));
+  document.querySelectorAll('#batch tr.pick').forEach((tr,k) => tr.classList.toggle('sel', k===i));
+  if(r.error){ $('who').textContent = r.error; return; }
+  $('score').textContent = fmt(r.score,3); $('thr').textContent = fmt(META.threshold,3);
+  const b = $('tier'); b.textContent = r.tier + ' risk'; b.className = 'badge ' + r.tier;
+  $('who').innerHTML = r.flag ? 'Above the alert threshold: <b>flagged for inspection</b>' : 'Below the alert threshold: <b>not flagged</b>';
+  const tr = TRUTH[i]; $('truth').innerHTML = tr===undefined||tr===null ? '' : 'Label in the dataset: <b>' + (tr ? 'theft confirmed' : 'honest customer') + '</b> (shown only for sample customers)';
+  const arc = $('arc'); arc.style.transition = 'none'; arc.setAttribute('stroke-dashoffset', 352);
+  requestAnimationFrame(()=>{ arc.style.transition = 'stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)'; arc.setAttribute('stroke-dashoffset', 352*(1-r.percentile/100)); });
+  let p = 0; const target = r.percentile, t0 = performance.now();
+  (function tick(t){ const k = Math.min((t-t0)/900,1); $('pct').textContent = Math.round(target*k); if(k<1) requestAnimationFrame(tick); })(t0);
+  drawChart(r.series, r.cleaned);
+  const maxp = Math.max(...r.reasons.map(x=>x.push), .001);
+  $('reasons').innerHTML = r.reasons.length ? r.reasons.map((x,k) => '<div class="reason"><div class="n">'+(k+1)+'</div><div class="t">'+x.label+'<small>'+x.feature+' = '+x.value+'</small></div><div class="bar"><i style="width:'+Math.round(100*x.push/maxp)+'%"></i></div></div>').join('') : '<div class="reason"><div class="t">No feature pushes the score up. Behaviour looks normal.</div></div>';
+}
+
+function renderBatch(){
+  const el = $('batch');
+  if(RESULTS.length < 2){ el.hidden = true; return; }
+  el.hidden = false;
+  let h = '<h3 style="margin:22px 0 4px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">All uploaded customers (click a row)</h3><table><tr><th>Customer</th><th>Score</th><th>Percentile</th><th>Tier</th></tr>';
+  const order = RESULTS.map((r,i)=>i).sort((a,b)=>(RESULTS[b].score||-1)-(RESULTS[a].score||-1));
+  order.forEach(i => { const r = RESULTS[i]; h += '<tr class="pick" data-i="'+i+'"><td>'+NAMES[i]+'</td>' + (r.error ? '<td colspan="3">'+r.error+'</td>' : '<td>'+fmt(r.score,3)+'</td><td>'+r.percentile+'</td><td><span class="badge '+r.tier+'">'+r.tier+'</span></td>') + '</tr>'; });
+  el.innerHTML = h + '</table>';
+  el.querySelectorAll('tr.pick').forEach(tr => tr.onclick = () => { show(+tr.dataset.i); $('panel').scrollIntoView({behavior:'smooth',block:'start'}); });
+}
+
+async function callApi(rows){
+  const res = await fetch(CONFIG.api, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({start_date: START, rows})});
+  const j = await res.json().catch(()=>({error:'The server sent an unreadable answer.'}));
+  if(!res.ok || j.error) throw new Error(j.error || 'Request failed');
+  return j.results;
+}
+
+async function scoreSamples(){
+  try{
+    const rows = SAMPLES.samples.map(s => s.series);
+    START = SAMPLES.start_date; $('start').value = START;
+    RESULTS = await callApi(rows); NAMES = SAMPLES.samples.map(s=>s.name); TRUTH = SAMPLES.samples.map(s=>s.label);
+    $('chips').innerHTML = RESULTS.map((r,i) => '<button class="chip" data-sample="1" data-i="'+i+'"><span class="dot" style="background:'+({High:'#ff5a4d',Medium:'#ffb020',Low:'#3ee0a0'}[r.tier])+'"></span>'+NAMES[i]+'<small>'+r.tier+' risk, score '+fmt(r.score,2)+'</small></button>').join('');
+    document.querySelectorAll('.chip').forEach(c => c.onclick = () => { RESULTS = SAMPLE_RESULTS; NAMES = SAMPLE_NAMES; TRUTH = SAMPLE_TRUTH; START = SAMPLES.start_date; $('start').value = START; renderBatch(); show(+c.dataset.i); });
+    window.SAMPLE_RESULTS = RESULTS; window.SAMPLE_NAMES = NAMES; window.SAMPLE_TRUTH = TRUTH;
+    show(1);
+  }catch(e){ $('empty').textContent = 'Could not reach the scoring service: ' + e.message; }
+}
+
+/* CSV */
+function parseCSV(text){
+  const lines = text.replace(/\r/g,'').split('\n').filter(l => l.trim().length);
+  const rows = [], names = [];
+  lines.forEach((l,li) => {
+    const cells = l.split(/[,;\t]/).map(s => s.trim());
+    const nums = cells.slice(1).map(s => s==='' || s.toLowerCase()==='nan' || s.toLowerCase()==='null' ? null : Number(s));
+    if(li===0 && nums.some(v => v!==null && Number.isNaN(v))) return;  // header
+    if(nums.some(v => v!==null && Number.isNaN(v))) throw new Error('Line '+(li+1)+' has a value that is not a number.');
+    names.push(cells[0] || ('Row '+(li+1))); rows.push(nums);
+  });
+  return {rows, names};
+}
+$('pick').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return; $('err').textContent = '';
+  try{
+    if(f.size > 4e6) throw new Error('File is larger than 4 MB. Please upload fewer customers.');
+    const {rows, names} = parseCSV(await f.text());
+    if(!rows.length) throw new Error('No data rows found.');
+    START = $('start').value || '2014-01-01';
+    $('panel').classList.add('loading');
+    RESULTS = await callApi(rows); NAMES = names; TRUTH = names.map(()=>null);
+    renderBatch(); show(0); $('panel').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){ $('err').textContent = err.message; }
+  finally{ $('panel').classList.remove('loading'); e.target.value = ''; }
+};
+$('tpl').onclick = () => {
+  const n = 365, d0 = new Date('2014-01-01T00:00:00Z');
+  const head = ['customer_id'].concat(Array.from({length:n},(_,i)=>new Date(d0.getTime()+i*864e5).toISOString().slice(0,10)));
+  const mk = (id, base, amp) => [id].concat(Array.from({length:n},(_,i)=> (i%47===0) ? '' : (base + amp*Math.sin(i/58*Math.PI) + ((i*7919)%13)/6).toFixed(2)));
+  const csv = [head.join(','), mk('demo_1',9,3).join(','), mk('demo_2',14,5).join(',')].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = 'readings_template.csv'; a.click();
+};
+$('start').onchange = () => { START = $('start').value; };
+addEventListener('resize', () => { if(RESULTS[SEL] && !RESULTS[SEL].error && !$('out').hidden) drawChart(RESULTS[SEL].series, RESULTS[SEL].cleaned); });
+
+Promise.all([fetch('model/meta.json').then(r=>r.json()), fetch('model/samples.json').then(r=>r.json())]).then(([m,s]) => { META = m; SAMPLES = s; buildResults(); scoreSamples(); }).catch(e => { $('empty').textContent = 'Could not load demo data: ' + e.message; });
+
+
+/* ---------- nav highlight follows the section on screen ---------- */
+(function(){
+  const links = [...document.querySelectorAll('nav a')];
+  const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+  function mark(i){ links.forEach((a,k) => a.classList.toggle('active', k===i)); }
+  function update(){
+    const y = window.scrollY + window.innerHeight*0.35;
+    let cur = 0;
+    secs.forEach((el,k) => { if(el && el.getBoundingClientRect().top + window.scrollY <= y) cur = k; });
+    if(window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = links.length-1;
+    mark(cur);
+  }
+  addEventListener('scroll', update, {passive:true}); addEventListener('resize', update);
+  links.forEach((a,k) => a.addEventListener('click', () => mark(k)));
+  update();
+})();
+
+/* ---------- neon fiber hero ---------- */
+(function(){
+  const cv = $('fibers'); if(!cv) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N = 46, P = 60;
+  let W = 1, H = 1, dpr = 1, gl = null, ctx2 = null;
+  const pointer = {x:-9999, y:-9999, active:false, sx:-9999, sy:-9999};
+  const wander = {x:0, y:0};
+  const pulses = [];
+  const strands = [];
+  const pal = [[.84,1,.23],[1,.82,.25],[1,.54,.24],[1,.35,.3]]; const grey = [.93,.92,.88];
+  function col(t){ const k = t*(pal.length-1), i = Math.min(Math.floor(k), pal.length-2), f = k-i; return pal[i].map((v,j)=>v+(pal[i+1][j]-v)*f); }
+  for(let i=0;i<N;i++){
+    const t = i/(N-1);
+    strands.push({t, c: (i%10===4 ? grey : col(t)), ph: Math.random()*6.28, ox: new Float32Array(P), oy: new Float32Array(P), vx: new Float32Array(P), vy: new Float32Array(P), w: 1.2 + Math.random()*1.6,
+      packets: [{p: Math.random(), s: .05 + Math.random()*.09}]});
+  }
+  function rest(s, j, time){
+    const u = j/(P-1);
+    const base = H*(.16 + .68*s.t);
+    const sway = Math.sin(u*3.2 + time*.35 + s.ph) * H*.07 * (.4+.6*Math.sin(s.t*3.1+1));
+    const bow = Math.sin(u*Math.PI) * (s.t-.5) * H*.34;
+    return [ -W*.05 + u*W*1.1, base + sway + bow ];
+  }
+  function resize(){
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio||1, 2);
+    W = Math.max(r.width,1); H = Math.max(r.height,1); cv.width = W*dpr; cv.height = H*dpr;
+    if(gl) gl.viewport(0,0,cv.width,cv.height);
+  }
+  // webgl setup
+  try{ gl = cv.getContext('webgl',{antialias:true,premultipliedAlpha:false,alpha:true}); }catch(e){ gl = null; }
+  let prog, buf, aPos, aCol, aAcross, uRes, pprog, pbuf, pPos, pCol, pSize, pRes;
+  const verts = new Float32Array(N*P*2*8);
+  const quadsIdx = [];
+  if(gl){
+    const vs = 'attribute vec2 p;attribute vec4 c;attribute float a;uniform vec2 r;varying vec4 vc;varying float va;void main(){vec2 z=p/r*2.0-1.0;gl_Position=vec4(z.x,-z.y,0.,1.);vc=c;va=a;}';
+    const fs = 'precision mediump float;varying vec4 vc;varying float va;void main(){float d=exp(-va*va*2.4);gl_FragColor=vec4(vc.rgb*(0.7+d*1.1),vc.a*(0.25+0.75*d));}';
+    const mk = (type,src) => { const s = gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    try{
+      prog = gl.createProgram(); gl.attachShader(prog,mk(gl.VERTEX_SHADER,vs)); gl.attachShader(prog,mk(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(prog);
+      aPos = gl.getAttribLocation(prog,'p'); aCol = gl.getAttribLocation(prog,'c'); aAcross = gl.getAttribLocation(prog,'a'); uRes = gl.getUniformLocation(prog,'r');
+      buf = gl.createBuffer();
+      const pvs = 'attribute vec2 p;attribute vec4 c;attribute float s;uniform vec2 r;varying vec4 vc;void main(){vec2 z=p/r*2.0-1.0;gl_Position=vec4(z.x,-z.y,0.,1.);gl_PointSize=s;vc=c;}';
+      const pfs = 'precision mediump float;varying vec4 vc;void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.0;float a=exp(-d*d*5.0);gl_FragColor=vec4(mix(vc.rgb,vec3(1.),.65),a*vc.a);}';
+      pprog = gl.createProgram(); gl.attachShader(pprog,mk(gl.VERTEX_SHADER,pvs)); gl.attachShader(pprog,mk(gl.FRAGMENT_SHADER,pfs)); gl.linkProgram(pprog);
+      pPos = gl.getAttribLocation(pprog,'p'); pCol = gl.getAttribLocation(pprog,'c'); pSize = gl.getAttribLocation(pprog,'s'); pRes = gl.getUniformLocation(pprog,'r');
+      pbuf = gl.createBuffer();
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    }catch(e){ gl = null; }
+  }
+  if(!gl){ ctx2 = cv.getContext('2d'); }
+  resize(); addEventListener('resize', resize);
+  const hero = cv.parentElement;
+  hero.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); pointer.x = e.clientX-r.left; pointer.y = e.clientY-r.top; pointer.active = true; });
+  hero.addEventListener('pointerleave', () => { pointer.active = false; });
+  hero.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); pulses.push({x:e.clientX-r.left, y:e.clientY-r.top, t:0}); });
+  let visible = true; new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(hero);
+
+  function step(dt, time){
+    // wandering attractor so the field is alive without a pointer
+    wander.x = W*(.5 + .36*Math.sin(time*.23)); wander.y = H*(.5 + .30*Math.sin(time*.31+1.7));
+    const ax = pointer.active ? pointer.x : wander.x, ay = pointer.active ? pointer.y : wander.y;
+    const strength = pointer.active ? 1 : .55;
+    for(let k=pulses.length-1;k>=0;k--){ pulses[k].t += dt; if(pulses[k].t > 2.2) pulses.splice(k,1); }
+    for(const s of strands){
+      for(let j=0;j<P;j++){
+        const [rx,ry] = rest(s,j,time);
+        let x = rx + s.ox[j], y = ry + s.oy[j];
+        let fx = -s.ox[j]*9, fy = -s.oy[j]*9;
+        const dx = ax-x, dy = ay-y, d2 = dx*dx+dy*dy, R = Math.min(W,H)*.34;
+        if(d2 < R*R){ const d = Math.sqrt(d2)+1, f = (1-d/R); fx += dx/d * f*f * 520 * strength; fy += dy/d * f*f * 520 * strength; }
+        for(const p of pulses){
+          const ddx = x-p.x, ddy = y-p.y, dd = Math.sqrt(ddx*ddx+ddy*ddy)+1, ring = p.t*Math.min(W,H)*.55, w = 70;
+          const e = Math.exp(-((dd-ring)*(dd-ring))/(2*w*w)) * (1-p.t/2.2);
+          fx += ddx/dd * e * 900; fy += ddy/dd * e * 900;
+        }
+        s.vx[j] += fx*dt; s.vy[j] += fy*dt; s.vx[j] *= .90; s.vy[j] *= .90;
+        s.ox[j] += s.vx[j]*dt; s.oy[j] += s.vy[j]*dt;
+      }
+      // smooth neighbours
+      for(let j=1;j<P-1;j++){ s.oy[j] += ((s.oy[j-1]+s.oy[j+1])/2 - s.oy[j])*.25; s.ox[j] += ((s.ox[j-1]+s.ox[j+1])/2 - s.ox[j])*.25; }
+      for(const pk of s.packets){ pk.p += pk.s*dt; if(pk.p>1.05){ pk.p = -.05; pk.s = .05+Math.random()*.09; } }
+    }
+  }
+  function pointAt(s, u, time){ const f = Math.max(0,Math.min(1,u))*(P-1), j = Math.min(Math.floor(f),P-2), a = f-j; const A = rest(s,j,time), B = rest(s,j+1,time);
+    return [A[0]+(B[0]-A[0])*a + s.ox[j]+(s.ox[j+1]-s.ox[j])*a, A[1]+(B[1]-A[1])*a + s.oy[j]+(s.oy[j+1]-s.oy[j])*a]; }
+
+  function draw(time){
+    if(gl){
+      gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+      let n = 0;
+      const half = 3.6;
+      for(const s of strands){
+        let prev = null;
+        for(let j=0;j<P;j++){
+          const [rx,ry] = rest(s,j,time); const x = (rx+s.ox[j])*dpr/dpr, y = ry+s.oy[j];
+          const a = (j===0) ? [x,y,(rest(s,1,time)[0]+s.ox[1])-x,(rest(s,1,time)[1]+s.oy[1])-y] : null;
+          let tx, ty;
+          if(j===0){ const r1 = rest(s,1,time); tx = r1[0]+s.ox[1]-x; ty = r1[1]+s.oy[1]-y; }
+          else { tx = x-prev[0]; ty = y-prev[1]; }
+          const L = Math.hypot(tx,ty)||1, nx = -ty/L, ny = tx/L;
+          const u = j/(P-1), fade = Math.sin(Math.PI*u); const al = (.38 + .62*fade) * (.75+.25*Math.sin(time*.8+s.ph));
+          const w = half*s.w*1.15;
+          verts.set([x+nx*w, y+ny*w, s.c[0],s.c[1],s.c[2],al, -1, 0], n); n+=8;
+          verts.set([x-nx*w, y-ny*w, s.c[0],s.c[1],s.c[2],al,  1, 0], n); n+=8;
+          prev = [x,y];
+        }
+      }
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+      gl.uniform2f(uRes, W, H);
+      gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,2,gl.FLOAT,false,32,0);
+      gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol,4,gl.FLOAT,false,32,8);
+      gl.enableVertexAttribArray(aAcross); gl.vertexAttribPointer(aAcross,1,gl.FLOAT,false,32,24);
+      for(let i=0;i<N;i++) gl.drawArrays(gl.TRIANGLE_STRIP, i*P*2, P*2);
+      // packets
+      const pd = [];
+      for(const s of strands) for(const pk of s.packets){ if(pk.p<0||pk.p>1) continue; const [x,y] = pointAt(s,pk.p,time); pd.push(x,y,s.c[0],s.c[1],s.c[2],.95,11+s.w*3); }
+      for(const p of pulses){ /* pulses are shown through the strands themselves */ }
+      gl.useProgram(pprog); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pd), gl.DYNAMIC_DRAW);
+      gl.uniform2f(pRes, W, H);
+      gl.enableVertexAttribArray(pPos); gl.vertexAttribPointer(pPos,2,gl.FLOAT,false,28,0);
+      gl.enableVertexAttribArray(pCol); gl.vertexAttribPointer(pCol,4,gl.FLOAT,false,28,8);
+      gl.enableVertexAttribArray(pSize); gl.vertexAttribPointer(pSize,1,gl.FLOAT,false,28,24);
+      gl.drawArrays(gl.POINTS, 0, pd.length/7);
+    } else {
+      ctx2.setTransform(dpr,0,0,dpr,0,0); ctx2.clearRect(0,0,W,H); ctx2.lineWidth = 1.4; ctx2.globalCompositeOperation = 'lighter';
+      for(const s of strands){
+        ctx2.strokeStyle = 'rgba('+Math.round(s.c[0]*255)+','+Math.round(s.c[1]*255)+','+Math.round(s.c[2]*255)+',.35)'; ctx2.beginPath();
+        for(let j=0;j<P;j++){ const r = rest(s,j,time); const x = r[0]+s.ox[j], y = r[1]+s.oy[j]; j?ctx2.lineTo(x,y):ctx2.moveTo(x,y); }
+        ctx2.stroke();
+        for(const pk of s.packets){ if(pk.p<0||pk.p>1) continue; const [x,y] = pointAt(s,pk.p,time); ctx2.fillStyle = 'rgba(255,255,255,.8)'; ctx2.beginPath(); ctx2.arc(x,y,2.2,0,6.28); ctx2.fill(); }
+      }
+      ctx2.globalCompositeOperation = 'source-over';
+    }
+  }
+  let last = performance.now(), time = 0;
+  function frame(now){
+    const dt = Math.min((now-last)/1000, .05); last = now;
+    if(visible && !document.hidden){ time += dt; step(dt, time); draw(time); }
+    requestAnimationFrame(frame);
+  }
+  if(reduce){ for(let i=0;i<30;i++) step(.016, 3); draw(3); addEventListener('resize', () => draw(3)); }
+  else requestAnimationFrame(frame);
+  window.__fibers = {step, draw, get time(){return time;}};
+})();
+</script>
+</body>
+</html>
